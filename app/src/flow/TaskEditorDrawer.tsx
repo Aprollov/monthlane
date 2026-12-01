@@ -144,7 +144,7 @@ export function TaskEditorDrawer({ task, categories, today, occurrenceDate, onCl
             {recurrencePresetOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           <ReminderPanel kind="task" draft={{ title: draft.title ?? "", notes: draft.notes ?? "", reminders: draft.reminders,
             startDate: (draft.recurrence && draft.scheduledDate === task.scheduledDate ? occurrenceDate : undefined) ?? draft.scheduledDate ?? "",
-            startTime: draft.scheduledTime ?? undefined, allDay: !draft.scheduledTime,
+            startTime: draft.scheduledTime ?? undefined, allDay: false,
           }} onChange={reminders => setDraft({...draft, reminders})} />
           </select></label>
           {draft.recurrence && repeatValue === "custom" && <div className="recurrencePanel taskRecurrencePanel">

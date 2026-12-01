@@ -41,26 +41,25 @@ const offsetText = (timezoneOffsetMinutes: number) => {
   return `${sign}${pad(Math.floor(absolute / 60))}:${pad(absolute % 60)}`;
 };
 
-const localOffsetFor = (date: string, time: string) => {
-  const value = parts(date, time);
-  return new Date(value.year, value.month - 1, value.day, value.hour, value.minute).getTimezoneOffset();
-};
+// A clock time is a string, including midnight. Only an intentionally all-day
+// item with no explicit clock uses the documented 09:00 reference.
+export const reminderClock = (event: Pick<ReminderEvent, "startTime" | "allDay">) =>
+  event.startTime?.length ? event.startTime : event.allDay ? "09:00" : undefined;
 
-const shiftedWallClock = (date: string, time: string, amountMinutes: number) => {
-  const value = parts(date, time);
-  const shifted = new Date(Date.UTC(value.year, value.month - 1, value.day, value.hour, value.minute));
-  shifted.setUTCMinutes(shifted.getUTCMinutes() + amountMinutes);
-  return {
-    date: `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`,
-    time: `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}`,
+function timestamp(date: string, time: string, before: number, fixedOffset?: number) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !Number.isSafeInteger(before) || before < 0)
+    throw new Error("Choose a valid reminder date and time.");
+  const p = parts(date,time);
+  const start = fixedOffset === undefined
+    ? new Date(p.year,p.month-1,p.day,p.hour,p.minute)
+    : new Date(Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute) + fixedOffset*60000);
+  const format = (instant: Date) => {
+    const offset = fixedOffset ?? instant.getTimezoneOffset();
+    return new Date(instant.getTime() - offset*60000).toISOString().slice(0,19) + offsetText(offset);
   };
-};
-
-export const localDateTimeWithOffset = (
-  date: string,
-  time: string,
-  timezoneOffsetMinutes = localOffsetFor(date, time),
-) => `${date}T${time}:00${offsetText(timezoneOffsetMinutes)}`;
+  if (!format(start).startsWith(`${date}T${time}:`)) throw new Error("This local date or time does not exist.");
+  return format(new Date(start.getTime() - before*60000));
+}
 
 export const remindersForEvent = (event?: CalendarEvent): EventReminder[] => {
   if (!event) return [];
@@ -78,11 +77,11 @@ export const reminderTriggerAt = (
   timezoneOffsetMinutes?: number,
 ) => {
   if (reminder.kind === "absolute") {
-    return localDateTimeWithOffset(reminder.date, reminder.time, timezoneOffsetMinutes);
+    return timestamp(reminder.date, reminder.time, 0, timezoneOffsetMinutes);
   }
-  const eventTime = event.allDay ? "09:00" : (event.startTime || "09:00");
-  const trigger = shiftedWallClock(event.startDate, eventTime, -Math.max(0, reminder.minutesBefore));
-  return localDateTimeWithOffset(trigger.date, trigger.time, timezoneOffsetMinutes);
+  const clock = reminderClock(event);
+  if (!clock) throw new Error("Set a start time or use a specific reminder date and time.");
+  return timestamp(event.startDate, clock, reminder.minutesBefore, timezoneOffsetMinutes);
 };
 
 export const buildShortcutPayload = (
@@ -93,9 +92,9 @@ export const buildShortcutPayload = (
   version: 1,
   list: IPHONE_REMINDERS_LIST,
   timeZone: options.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "local",
-  reminders: reminders.map((reminder) => ({
+  reminders: Array.from(new Set(reminders.map(r => reminderTriggerAt(event,r,options.timezoneOffsetMinutes))), triggerAt => ({
     title: event.title.trim(),
-    triggerAt: reminderTriggerAt(event, reminder, options.timezoneOffsetMinutes),
+    triggerAt,
     notes: event.notes.trim(),
   })),
 });

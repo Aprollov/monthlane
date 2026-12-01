@@ -27,7 +27,7 @@ export function EventDrawer({ open, date, event, categories, renewalName, linked
   const saving = useRef(false);
   const titleInput = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<EventDraft>({
-    title: "", startDate: date, allDay: true, startTime: "09:00", endTime: "10:00",
+    title: "", startDate: date, allDay: true,
     notes: "", categoryId: "life", recurrence: undefined, reminders: [],
   });
   const [error, setError] = useState("");
@@ -36,12 +36,12 @@ export function EventDrawer({ open, date, event, categories, renewalName, linked
   useLayoutEffect(() => {
     if (!open) return;
     setDraft(event ? {
-      title: event.title, startDate: event.startDate, allDay: event.allDay,
-      startTime: event.startTime ?? "09:00", endTime: event.endTime ?? "10:00",
+      title: event.title, startDate: event.startDate, allDay: event.allDay && !event.startTime,
+      startTime: event.startTime, endTime: event.endTime,
       location: event.location, notes: event.notes, categoryId: event.categoryId, recurrence: event.recurrence,
       reminders: remindersForEvent(event),
     } : {
-      title: renewalName ? `换领${renewalName}` : "", startDate: date, allDay: true, startTime: "09:00", endTime: "10:00",
+      title: renewalName ? `换领${renewalName}` : "", startDate: date, allDay: true,
       notes: "", categoryId: defaultCategoryId ?? "life", recurrence: undefined, reminders: [],
     });
     setError("");
@@ -118,13 +118,13 @@ export function EventDrawer({ open, date, event, categories, renewalName, linked
             <input type="date" required value={draft.startDate} onChange={(e) => setDraft({ ...draft, startDate: e.target.value })} />
           </label>
           <label className="checkRow">
-            <input type="checkbox" checked={draft.allDay} onChange={(e) => setDraft({ ...draft, allDay: e.target.checked })} />
+            <input type="checkbox" checked={draft.allDay} onChange={(e) => setDraft({ ...draft, allDay: e.target.checked, startTime: undefined, endTime: undefined })} />
             <span>All-day event</span>
           </label>
           {!draft.allDay && (
             <div className="formSplit">
-              <label>Starts<input type="time" value={draft.startTime} onChange={(e) => setDraft({ ...draft, startTime: e.target.value })} /></label>
-              <label>Ends<input type="time" value={draft.endTime} onChange={(e) => setDraft({ ...draft, endTime: e.target.value })} /></label>
+              <label>Starts<input type="time" value={draft.startTime ?? ""} onChange={(e) => setDraft({ ...draft, startTime: e.target.value || undefined })} /></label>
+              <label>Ends<input type="time" value={draft.endTime ?? ""} onChange={(e) => setDraft({ ...draft, endTime: e.target.value || undefined })} /></label>
             </div>
           )}
           <label>

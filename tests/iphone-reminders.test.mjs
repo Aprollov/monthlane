@@ -15,6 +15,35 @@ const event = {
   notes: "Renew the permit",
 };
 
+const shanghai = {timezoneOffsetMinutes:-480,timeZone:"Asia/Shanghai"};
+const offsets = (...minutes) => minutes.map((minutesBefore,i)=>({id:"r"+i,kind:"relative",minutesBefore}));
+const midnight = {...event,startDate:"2026-12-05",allDay:false,startTime:"00:00"};
+const times = (draft,rules) => buildShortcutPayload(draft,rules,shanghai).reminders.map(r=>r.triggerAt);
+
+test("midnight survives backup normalization and URL transport; legacy start alert is not appended", () => {
+  const stored = {...midnight, id:"midnight",categoryId:"life", reminderMinutes:[0,5,15],reminders:offsets(5,15)};
+  const [restored] = normalizeBackup(JSON.parse(JSON.stringify({version:1,events:[stored],categories:[],exceptions:[]}))).events;
+  assert.equal(restored.startTime,"00:00");
+  const payload=buildShortcutPayload(restored,remindersForEvent(restored),shanghai);
+  const received=JSON.parse(new URL(shortcutRunUrl(payload)).searchParams.get("text"));
+  assert.deepEqual(received.reminders.map(r=>r.triggerAt),["2026-12-04T23:55:00+08:00","2026-12-04T23:45:00+08:00"]);
+  assert.deepEqual(times(restored,offsets(0)),["2026-12-05T00:00:00+08:00"]);
+  assert.deepEqual(remindersForEvent({...stored,reminders:[]}),[]);
+});
+
+test("only genuinely all-day records use 09:00; no time is not midnight or all-day", () => {
+  assert.deepEqual(times({...midnight,allDay:true},offsets(0)),["2026-12-05T00:00:00+08:00"]);
+  assert.deepEqual(times({...midnight,allDay:true,startTime:undefined},offsets(5)),["2026-12-05T08:55:00+08:00"]);
+  assert.throws(()=>times({...midnight,startTime:""},offsets(5)),/start time/);
+  assert.deepEqual(times({...midnight,startTime:undefined},[{kind:"absolute",date:"2026-12-04",time:"00:00"}]),["2026-12-04T00:00:00+08:00"]);
+});
+
+test("relative reminders cross month and year boundaries; coincident rules send once", () => {
+  assert.deepEqual(times({...midnight,startDate:"2027-01-01"},offsets(15)),["2026-12-31T23:45:00+08:00"]);
+  assert.deepEqual(times({...midnight,startDate:"2028-03-01"},offsets(5)),["2028-02-29T23:55:00+08:00"]);
+  assert.deepEqual(times(midnight,[...offsets(5,5),{kind:"absolute",date:"2026-12-04",time:"23:55"}]),["2026-12-04T23:55:00+08:00"]);
+});
+
 test("a relative reminder uses the event start and supports 30 minutes before", () => {
   const payload = buildShortcutPayload(
     { ...event, allDay: false, startTime: "10:00" },
