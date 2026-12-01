@@ -30,6 +30,13 @@ const task = (id, changes = {}) => ({
   ...changes,
 });
 
+test("carry-over prefers the scheduled date and never treats a recurring series start as overdue", () => {
+  const base = {bucket:"today",focusedAt:"2026-01-01T12:00:00Z"};
+  assert.equal(isTodayCarryOver(task("1",{...base,scheduledDate:"2026-12-01"}),"2026-12-01"),false);
+  assert.equal(isTodayCarryOver(task("2",{...base,scheduledDate:"2026-10-01"}),"2026-12-01"),true);
+  assert.equal(isTodayCarryOver(task("3",{...base,recurrence:{frequency:"daily"}}),"2026-12-01"),false);
+});
+
 test("Calendar dates map to Flow stages: today maps to today, other dates to planned", () => {
   assert.equal(flowBucketForScheduledDate("2026-08-03", "2026-08-03"), "today");
   assert.equal(flowBucketForScheduledDate("2026-08-10", "2026-08-03"), "thisWeek");

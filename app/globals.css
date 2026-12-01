@@ -87,6 +87,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .moduleNavigation { display: grid; gap: 3px; padding-bottom: 18px; }
 .sidebarUtilities { display: grid; gap: 2px; padding: 12px 6px 0; border-top: 1px solid var(--border); }
 .statusDot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.filterSummary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; color:var(--accent); font-size:12px; padding:2px 4px 8px; }
+.filterSummary small,.calendarCountScope { color:var(--text-secondary); font-size:11px; }
+.calendarCountScope { display:block; margin-bottom:6px; }
+.calendarGrid.fiveWeeks { grid-template-rows:repeat(5,minmax(72px,1fr)); }
+.flowGroupTitle { font-size:12px; font-weight:600; color:var(--text-secondary); }
+.flowCompletedFold.earlierFold .taskRow { opacity:1; }
+.readingByline,.readingMenuUrl { color:var(--text-secondary); font-size:12px; overflow-wrap:anywhere; }
+.readingMenuUrl { padding:6px; max-height:6em; overflow:auto; user-select:all; }
+.readingWorkspace .laterReadCardTitle { font-size:17px; line-height:1.4; }
 .calendarArea { min-width: 0; padding-top: 18px; display: flex; flex-direction: column; }
 .weekdayRow { height: 30px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; color: var(--text-muted); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .weekdayRow span { padding-left: 12px; }
@@ -424,7 +433,7 @@ strong > .priorityMark { font-size: 9px; }
 .readingCapture > p { margin: 0; color: var(--danger); font-size: 10px; }
 .readingWorkspace > .laterReadSection { max-width: 900px; margin: 0 auto; }
 .readingWorkspace .laterReadGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
-.readingWorkspace .laterReadCardContent { min-height: 160px; }
+.readingWorkspace .laterReadCardContent { min-height: 84px; align-content:center; }
 .toast { position: fixed; right: 22px; bottom: 22px; z-index: 80; background: #30342f; color: white; border-radius: 8px; padding: 11px 15px; font-size: 12px; box-shadow: var(--shadow-panel); animation: toastIn 160ms ease-out; display: flex; align-items: center; gap: 4px; }
 .toast button { border: 0; background: transparent; color: #dbe8dc; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .toast button:hover { color: white; }
@@ -487,6 +496,11 @@ strong > .priorityMark { font-size: 9px; }
   .taskRow { grid-template-columns: 22px minmax(0, 1fr) auto; }
   .taskRowActions > button:nth-child(-n + 2) { display: none; }
   .taskRowActions { opacity: 1; }
+  .calendarGrid.fiveWeeks { grid-template-rows:repeat(5,1fr); height:min(47vh,342px); min-height:285px; }
+  .flowBoardWorkspace .flowBoardHeader { margin-bottom:10px; padding-bottom:8px; }
+  .flowBoardHeader p { display:none; }
+  .workspace .flowWorkspace { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
+  .calendarArea .mobileDayList { padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
   .flowBoardHeader { margin-bottom: 14px; }
   .flowBoardHeader > .secondaryButton { padding: 0 10px; font-size: 10px; }
   .flowMobileTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 12px; border-radius: 8px; background: var(--surface-secondary); padding: 3px; }

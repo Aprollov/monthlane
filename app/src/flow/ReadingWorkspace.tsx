@@ -11,6 +11,7 @@ type Props = {
   today: string;
   onCreate: (input: CreateReadingItemInput) => Promise<void>;
   onOpen: (item: ReadingItem) => void;
+  onRename: (item: ReadingItem, title: string) => Promise<void>;
   onMarkRead: (item: ReadingItem) => void;
   onDelete: (item: ReadingItem) => void;
   onRestore: (item: ReadingItem) => void;
@@ -21,7 +22,7 @@ export function ReadingWorkspace({
   today,
   onCreate,
   onOpen,
-  onMarkRead,
+  onMarkRead, onRename,
   onDelete,
   onRestore,
 }: Props) {
@@ -81,7 +82,7 @@ export function ReadingWorkspace({
         items={unread}
         archivedItems={archived}
         today={today}
-        onOpen={onOpen}
+        onOpen={onOpen} onRename={onRename}
         onMarkRead={onMarkRead}
         onDelete={onDelete}
         onRestore={onRestore}

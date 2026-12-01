@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toDateKey } from "../dates";
 import { MoreHorizontal } from "../icons";
 import type { ReadingItem } from "../types";
 
@@ -9,19 +10,28 @@ type Props = {
   archivedItems: ReadingItem[];
   today: string;
   onOpen: (item: ReadingItem) => void;
+  onRename: (item: ReadingItem, title: string) => Promise<void>;
   onMarkRead: (item: ReadingItem) => void;
   onDelete: (item: ReadingItem) => void;
   onRestore: (item: ReadingItem) => void;
 };
 
-const addedLabel = (item: ReadingItem, today: string) =>
-  item.createdAt.slice(0, 10) === today ? "Added today" : `Added ${item.createdAt.slice(0, 10)}`;
+const addedLabel = (item: ReadingItem, today: string) => {
+  const date = item.createdAt.length === 10 ? item.createdAt : toDateKey(new Date(item.createdAt));
+  return date === today ? "Added today" : `Added ${date}`;
+};
+
+function sourceName(item: ReadingItem) {
+  if (item.platform && item.platform !== "Web") return item.platform;
+  try { return new URL(item.url).hostname.replace(/^www\./,""); } catch { return "Web"; }
+}
+const displayTitle = (item: ReadingItem) => item.title?.trim() && !/^https?:\/\//i.test(item.title) ? item.title : sourceName(item);
 
 function ReadingCard({
   item,
   today,
   onOpen,
-  onMarkRead,
+  onMarkRead, onRename,
   onDelete,
 }: Omit<Props, "items" | "archivedItems" | "onRestore"> & { item: ReadingItem }) {
   return (
@@ -30,22 +40,16 @@ function ReadingCard({
         className="laterReadCardContent"
         type="button"
         onClick={() => onOpen(item)}
-        aria-label={`Open ${item.title}`}
+        aria-label={`Open ${displayTitle(item)}`}
       >
-        <span className="laterReadPlatform">
-          <span aria-hidden="true">{item.platformIcon}</span>
-          <strong>{item.platform}</strong>
-        </span>
-        <span className="laterReadCardTitle">{item.title}</span>
-        <span className="laterReadCardMeta">
-          <span className="laterReadSource"><small>Source</small>{item.url}</span>
-          <span><small>Added</small>{addedLabel(item, today).replace("Added ", "")}</span>
-          <span><small>Status</small>{item.readStatus === "reading" ? "Reading" : "Unread"}</span>
-        </span>
+        <strong className="laterReadCardTitle">{displayTitle(item)}</strong>
+        <span className="readingByline">{item.platformIcon} {sourceName(item)} · {addedLabel(item,today)}</span>
       </button>
       <details className="laterReadMenu">
-        <summary aria-label={`More actions for ${item.title}`}><MoreHorizontal /></summary>
+        <summary aria-label={`More actions for ${displayTitle(item)}`}><MoreHorizontal /></summary>
         <div>
+          <span className="readingMenuUrl">{item.url}</span>
+          <button type="button" onClick={async () => { const title=window.prompt("Article title",displayTitle(item))?.trim(); if(title) await onRename(item,title); }}>Rename</button>
           <button type="button" onClick={() => onMarkRead(item)}>Mark as read</button>
           <button className="danger" type="button" onClick={() => onDelete(item)}>Delete</button>
         </div>
@@ -61,7 +65,7 @@ export function LaterReadList({
   onOpen,
   onMarkRead,
   onDelete,
-  onRestore,
+  onRestore, onRename,
 }: Props) {
   const [archiveOpen, setArchiveOpen] = useState(false);
   return (
@@ -69,7 +73,7 @@ export function LaterReadList({
       <header className="laterReadSectionHeader">
         <div>
           <p>Capture → Read → Archive</p>
-          <h3 id="later-reading-title">Later Reading</h3>
+          <h3 id="later-reading-title">Read Later</h3>
         </div>
         <span>{items.length}</span>
       </header>
@@ -80,7 +84,7 @@ export function LaterReadList({
               key={item.id}
               item={item}
               today={today}
-              onOpen={onOpen}
+              onOpen={onOpen} onRename={onRename}
               onMarkRead={onMarkRead}
               onDelete={onDelete}
             />
@@ -98,7 +102,7 @@ export function LaterReadList({
                 <article key={item.id}>
                   <span aria-hidden="true">{item.platformIcon}</span>
                   <button type="button" onClick={() => onOpen(item)}>
-                    <strong>{item.title}</strong><small>{item.platform} · Read</small>
+                    <strong>{displayTitle(item)}</strong><small>{item.platform} · Read</small>
                   </button>
                   <button type="button" onClick={() => onRestore(item)}>Unread</button>
                 </article>

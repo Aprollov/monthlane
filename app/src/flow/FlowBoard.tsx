@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Category, CreateTaskInput, FlowBucket, FlowTask, TaskBucket } from "../types";
-import { completedTasksForBucket, inboxActionTasks, sortCompleted, sortInbox, thisWeekTasks, todayTasks } from "./taskFilters";
+import { completedTasksForBucket, isTodayCarryOver, inboxActionTasks, sortCompleted, sortInbox, thisWeekTasks, todayTasks } from "./taskFilters";
 import { FlowColumnComposer } from "./FlowColumnComposer";
 import { TaskList } from "./TaskList";
 
@@ -31,6 +31,7 @@ const columns: Array<{ bucket: FlowBucket; title: string }> = [
 ];
 
 export function FlowBoard(props: Props) {
+  const [earlierOpen, setEarlierOpen] = useState(false);
   const [draggingId, setDraggingId] = useState<string>();
   const [dropTarget, setDropTarget] = useState<{ bucket: FlowBucket; index: number }>();
   const [expandedCompleted, setExpandedCompleted] = useState<Partial<Record<FlowBucket, boolean>>>({});
@@ -56,7 +57,29 @@ export function FlowBoard(props: Props) {
           const columnTasks = tasksByBucket[column.bucket];
           const completed = sortCompleted(completedTasksForBucket(props.tasks, column.bucket));
           const completedOpen = Boolean(expandedCompleted[column.bucket]);
-          const overCapacity = column.bucket === "today" && columnTasks.length > 6;
+          const earlier = column.bucket === "today" ? columnTasks.filter(t => isTodayCarryOver(t, props.today)) : [];
+          const planned = column.bucket === "today" ? columnTasks.filter(t => !isTodayCarryOver(t, props.today)) : columnTasks;
+          const renderList = (items: FlowTask[]) => (<TaskList
+                tasks={items}
+                categories={props.categories}
+                emptyMessage={column.bucket === "today" ? "暂无今日安排" : "暂无任务"}
+                onEdit={props.onEdit}
+                onComplete={props.onComplete}
+                onReopen={props.onReopen}
+                onArchive={props.onArchive}
+                onMove={props.onMove}
+                onSchedule={props.onSchedule}
+                onDelete={props.onDelete}
+                onReorder={props.onReorder}
+                onTaskDrop={(taskId, index) => place(taskId, column.bucket, columnTasks.indexOf(items[index]))}
+                onDragTaskChange={(taskId) => {
+                  setDraggingId(taskId);
+                  if (!taskId) setDropTarget(undefined);
+                }}
+                onDragOverTask={(index) => setDropTarget({ bucket: column.bucket, index: columnTasks.indexOf(items[index]) })}
+                dropIndex={dropTarget?.bucket === column.bucket ? items.indexOf(columnTasks[dropTarget.index]) : undefined}
+                today={props.today}
+              />);
           return (
             <section
               className={`flowColumn ${props.mobileBucket === column.bucket ? "mobileActive" : ""} ${draggingId && dropTarget?.bucket === column.bucket ? "dropActive" : ""}`}
@@ -74,31 +97,13 @@ export function FlowBoard(props: Props) {
             >
               <header className="flowColumnHeader">
                 <h2 id={`flow-${column.bucket}`}>{column.title}</h2>
-                <span>{column.bucket === "today" ? `${columnTasks.length} / 6` : columnTasks.length}</span>
+                <span>{columnTasks.length} 项待办</span>
               </header>
-              {overCapacity && <p className="flowCapacityHint">今天已经安排了较多任务。</p>}
+              {column.bucket === "today" && <p className="flowCapacityHint">今日建议上限：6 项</p>}
               <FlowColumnComposer bucket={column.bucket} onCreate={props.onCreate} />
-              <TaskList
-                tasks={columnTasks}
-                categories={props.categories}
-                emptyMessage="暂无任务"
-                onEdit={props.onEdit}
-                onComplete={props.onComplete}
-                onReopen={props.onReopen}
-                onArchive={props.onArchive}
-                onMove={props.onMove}
-                onSchedule={props.onSchedule}
-                onDelete={props.onDelete}
-                onReorder={props.onReorder}
-                onTaskDrop={(taskId, index) => place(taskId, column.bucket, index)}
-                onDragTaskChange={(taskId) => {
-                  setDraggingId(taskId);
-                  if (!taskId) setDropTarget(undefined);
-                }}
-                onDragOverTask={(index) => setDropTarget({ bucket: column.bucket, index })}
-                dropIndex={dropTarget?.bucket === column.bucket ? dropTarget.index : undefined}
-                today={props.today}
-              />
+              {column.bucket === "today" && <h3 className="flowGroupTitle">今日安排 · {planned.length}</h3>}
+              {renderList(planned)}
+              {earlier.length > 0 && <section className="flowCompletedFold earlierFold"><button type="button" aria-expanded={earlierOpen} onClick={() => setEarlierOpen(!earlierOpen)}>此前未完成 <small>{earlier.length}</small></button>{earlierOpen && renderList(earlier)}</section>}
               {completed.length > 0 && (
                 <section className="flowCompletedFold">
                   <button

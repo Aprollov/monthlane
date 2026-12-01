@@ -7,4 +7,9 @@
 .reminderChoices { display: grid; gap: 4px; padding: 8px 0 12px; border-top: 1px solid var(--border); }
 .reminderPicker label.reminderChoice { display: flex; flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; }
 .reminderPicker label.reminderChoice input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.reminderChips { display:flex; flex-wrap:wrap; gap:6px; margin-block:4px; }
+.reminderChips label.reminderChoice { min-height:36px; flex-direction:row-reverse; gap:6px; padding:5px 9px; border:1px solid var(--border); border-radius:20px; }
+.reminderChips label:has(:checked) { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+.reminderChips label.reminderChoice input { width:14px; height:14px; }
+@media (max-width:720px) { .reminderChips label.reminderChoice { min-height:44px; } }
 .reminderPicker .reminderLink { text-align: left; border: none; background: transparent; color: var(--accent); padding: 0; min-height: 44px; cursor: pointer; }

@@ -33,7 +33,8 @@ export const buildMonthGrid = (month: Date) => {
   const mondayOffset = (first.getDay() + 6) % 7;
   const start = new Date(first);
   start.setDate(first.getDate() - mondayOffset);
-  return Array.from({ length: 42 }, (_, index) => {
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  return Array.from({ length: mondayOffset + last.getDate() > 35 ? 42 : 35 }, (_, index) => {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
     return date;

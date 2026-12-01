@@ -11,6 +11,8 @@ import { TaskCheckbox } from "./TaskCheckbox";
 
 type Props = {
   open: boolean;
+  hiddenEvents: boolean;
+  hiddenTasks: boolean;
   date: string;
   events: CalendarEvent[];
   tasks: FlowTask[];
@@ -28,7 +30,7 @@ type Props = {
 };
 
 export function DayPanel({
-  open,
+  open, hiddenEvents, hiddenTasks,
   date,
   events,
   tasks,
@@ -71,7 +73,7 @@ export function DayPanel({
             <span><strong>{event.title}</strong><small>{event.allDay ? "All day" : event.startTime}{(event.recurrence || event.recurrenceParentId) ? " · ↻" : ""}</small></span>
             <ChevronRight />
           </button>
-        )) : <p className="dayPanelEmpty">No events.</p>}
+        )) : <p className="dayPanelEmpty">{hiddenEvents ? "Events hidden by calendar filters." : "No events."}</p>}
       </section>
       <section className="dayPanelSection">
         <div className="dayPanelTitle"><h3>Tasks</h3><button onClick={onAddTask} aria-label="Add task"><Plus /></button></div>
@@ -87,7 +89,7 @@ export function DayPanel({
             {dragHandle(task)}
             <ChevronRight className="mobileChevron" />
           </article>
-        )) : <p className="dayPanelEmpty">No tasks.</p>}
+        )) : <p className="dayPanelEmpty">{hiddenTasks ? "Tasks hidden by calendar filters." : "No open tasks."}</p>}
       </section>
       {completedTasks.length > 0 && (
         <section className="dayPanelSection">

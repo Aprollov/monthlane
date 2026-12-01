@@ -1,34 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { buildMonthGrid, toDateKey } from "../app/src/dates.ts";
 
-function buildMonthGrid(year, monthIndex) {
-  const first = new Date(year, monthIndex, 1);
-  const mondayOffset = (first.getDay() + 6) % 7;
-  const start = new Date(first);
-  start.setDate(first.getDate() - mondayOffset);
-  return Array.from({ length: 42 }, (_, index) => {
-    const date = new Date(start);
-    date.setDate(start.getDate() + index);
-    return date;
+for (const [year,month,weeks] of [[2026,7,5],[2026,8,6],[2021,2,5],[2048,3,6]]) {
+  test(`Monday-first grid covers ${year}-${month} in ${weeks} weeks`, () => {
+    const days=buildMonthGrid(new Date(year,month-1,1));
+    assert.equal(days.length,7*weeks);
+    assert.equal(days[0].getDay(),1);
+    assert.equal(days.at(-1).getDay(),0);
+    assert.ok(days.some(d=>toDateKey(d)===toDateKey(new Date(year,month,0))));
   });
 }
-
-test("month grid contains six Monday-first weeks", () => {
-  const grid = buildMonthGrid(2026, 6);
-  assert.equal(grid.length, 42);
-  assert.equal(grid[0].getDay(), 1);
-  assert.equal(grid[41].getDay(), 0);
-  assert.deepEqual(
-    [grid[0].getFullYear(), grid[0].getMonth() + 1, grid[0].getDate()],
-    [2026, 6, 29],
-  );
-  assert.deepEqual(
-    [grid[41].getFullYear(), grid[41].getMonth() + 1, grid[41].getDate()],
-    [2026, 8, 9],
-  );
-});
-
-test("month grid supports years far from the present", () => {
-  const grid = buildMonthGrid(2048, 2);
-  assert.equal(grid.some((date) => date.getFullYear() === 2048 && date.getMonth() === 2), true);
-});

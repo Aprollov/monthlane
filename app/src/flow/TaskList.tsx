@@ -95,7 +95,7 @@ export function TaskList({
                 <strong>{task.title}</strong>
               </span>
               <span className="taskMeta">
-                {isTodayCarryOver(task, today) && <span className="carryOverBadge">昨日遗留</span>}
+                {isTodayCarryOver(task, today) && !task.scheduledDate && task.focusedAt && <span>此前关注 · {new Date(task.focusedAt).toLocaleDateString()}</span>}
                 {task.learningTrackTitle && <span className="taskSourceBadge">From {task.learningTrackTitle}</span>}
                 {task.recurrence && <span className="taskRepeatBadge">↻ {recurrenceLabel(task.recurrence)}</span>}
                 {task.scheduledTime && <span>{task.scheduledTime}</span>}
@@ -113,8 +113,8 @@ export function TaskList({
                     <button type="button" onClick={() => onArchive(task)}><Archive /> Archive</button>
                   </> : <>
                     {task.bucket !== "inbox" && <button type="button" onClick={() => onMove(task, "inbox")}>Move to Inbox</button>}
-                    {task.bucket !== "thisWeek" && <button type="button" onClick={() => onMove(task, "thisWeek")}>Move to This Week</button>}
-                    {task.bucket !== "today" && <button type="button" onClick={() => onMove(task, "today")}>Move to Today</button>}
+                    {!task.recurrence && task.bucket !== "thisWeek" && <button type="button" onClick={() => onMove(task, "thisWeek")}>安排到本周</button>}
+                    {!task.recurrence && (task.bucket !== "today" || isTodayCarryOver(task,today)) && <button type="button" onClick={() => onSchedule ? onSchedule(task,today) : onMove(task, "today")}>安排到今天</button>}
                     {onSchedule && <label className="taskScheduleAction"><CalendarIcon /> Schedule<input type="date" aria-label={`Schedule ${task.title}`} value={task.scheduledDate ?? ""} onChange={(event) => event.target.value && onSchedule(task, event.target.value)} /></label>}
                     <button type="button" onClick={() => onEdit(task)}>Edit</button>
                     <button type="button" onClick={() => onComplete(task)}>Complete</button>

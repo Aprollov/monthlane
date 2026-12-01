@@ -54,7 +54,7 @@ export const readingRepository = {
     }
   },
 
-  async update(id: string, changes: Partial<Pick<ReadingItem, "readStatus" | "deletedAt">>) {
+  async update(id: string, changes: Partial<Pick<ReadingItem, "readStatus" | "deletedAt" | "title">>) {
     const db = await openMonthlaneDb();
     try {
       const tx = db.transaction("readingItems", "readwrite");

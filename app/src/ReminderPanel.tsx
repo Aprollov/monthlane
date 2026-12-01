@@ -7,9 +7,15 @@ import "./reminderPicker.css";
 
 type Draft = Pick<EventDraft, "title" | "notes" | "startDate" | "allDay" | "startTime" | "reminders">;
 const presets = new Map([[0, "At start time"], [5, "5 minutes before"], [15, "15 minutes before"], [30, "30 minutes before"], [60, "1 hour before"], [1440, "1 day before"]]);
+const intervalLabel = (n: number) => {
+  if (presets.has(n)) return presets.get(n);
+  if (n % 1440 === 0) return `${n/1440} days before`;
+  if (n % 60 === 0) return `${n/60} hours before`;
+  return `${n} minutes before`;
+};
 const describe = (r: EventReminder) => r.kind === "absolute"
   ? [r.date, r.time].filter(Boolean).join(" ") || "Specific date & time"
-  : presets.get(r.minutesBefore) ?? `${r.minutesBefore} minutes before`;
+  : intervalLabel(r.minutesBefore);
 
 export function SendReminders({ draft, rules, disabled }: { draft: Draft; rules: EventReminder[]; disabled?: boolean }) {
   const [sent, setSent] = useState("");
@@ -30,17 +36,19 @@ export function ReminderPanel({ draft, kind, onChange }: { draft: Draft; kind: "
   const relative = (n: number) => rules.some(r => r.kind === "relative" && r.minutesBefore === n);
   const addRelative = (n: number) => change([...rules, { id: crypto.randomUUID(), kind: "relative", minutesBefore: n }]);
   const addAbsolute = () => change([...rules, { id: crypto.randomUUID(), kind: "absolute", date: draft.startDate || toDateKey(new Date()), time: (!draft.allDay && draft.startTime) || "09:00" }]);
-  const validMinutes = /^\d+$/.test(minutes) && Number(minutes) <= 525600 && !relative(Number(minutes));
+  const [unit, setUnit] = useState(1);
+  const offset = Number(minutes) * unit;
+  const validMinutes = /^\d+$/.test(minutes) && offset <= 525600 && !relative(offset);
   const ready = !!draft.title.trim() && rules.length > 0 && rules.every(r => r.kind === "absolute" ? r.date && r.time : draft.startDate && Number.isSafeInteger(r.minutesBefore) && r.minutesBefore >= 0 && r.minutesBefore <= 525600);
   return <details className="eventReminderSection reminderPicker" onToggle={e => { if (!e.currentTarget.open) setCustom(false); }}>
     <summary><strong>Reminders</strong><span>{rules.map(describe).join(" · ") || "None"}</span></summary>
     <div className="reminderChoices">
       {draft.startDate ? <>
-        <p className="shortcutWarning">Relative to {draft.startDate} at {(!draft.allDay && draft.startTime) || "09:00"}.{kind === "task" && " Sends this occurrence only."}</p>
-        {Array.from(presets, ([n, label]) => <label className="reminderChoice" key={n}>
+        <p className="shortcutWarning">Relative to {draft.startDate} at {(!draft.allDay && draft.startTime) || "09:00"}. Sending creates one-time reminders, not a repeating Apple reminder.</p>
+        <div className="reminderChips">{Array.from(presets, ([n, label]) => <label className="reminderChoice" key={n}>
           <span>{label}</span><input type="checkbox" checked={relative(n)} onChange={() => relative(n)
             ? change(rules.filter(r => r.kind !== "relative" || r.minutesBefore !== n)) : addRelative(n)} />
-        </label>)}
+        </label>)}</div>
       </> : <p className="shortcutWarning">Choose a specific date and time, or schedule this {kind} to use relative reminders.</p>}
       {rules.filter(r => r.kind === "absolute" || !draft.startDate || !presets.has(r.minutesBefore)).map(r => <div className="eventReminderRow" key={r.id}>
         <div className="eventReminderRowHead"><span>{r.kind === "absolute" ? "Specific date & time" : describe(r)}</span>
@@ -52,8 +60,9 @@ export function ReminderPanel({ draft, kind, onChange }: { draft: Draft; kind: "
         </div>}
       </div>)}
       {draft.startDate && <button type="button" className="reminderLink" aria-expanded={custom} onClick={() => setCustom(!custom)}>Custom…</button>}
-      {draft.startDate && custom && <div className="eventReminderRow"><label>Minutes before<input type="number" min="0" max="525600" inputMode="numeric" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
-        <button type="button" className="secondaryButton" disabled={!validMinutes} onClick={() => { addRelative(Number(minutes)); setMinutes(""); setCustom(false); }}>Add interval</button></div>}
+      {draft.startDate && custom && <div className="eventReminderRow"><label>Amount before<input type="number" min="0" max={Math.floor(525600/unit)} inputMode="numeric" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
+        <label>Unit<select aria-label="Unit" value={unit} onChange={e=>setUnit(Number(e.target.value))}><option value={1}>Minutes</option><option value={60}>Hours</option><option value={1440}>Days</option></select></label>
+        <button type="button" className="secondaryButton" disabled={!validMinutes} onClick={() => { addRelative(offset); setMinutes(""); setCustom(false); }}>Add interval</button></div>}
       {(!draft.startDate || custom) && <button type="button" className="reminderLink" onClick={addAbsolute}>+ Specific date &amp; time</button>}
       {rules.length > 0 && <SendReminders draft={draft} rules={rules} disabled={!ready} />}
       <a className="shortcutSetupLink" href="iphone-reminders-shortcut.html" target="_blank" rel="noreferrer">Set up “Monthlane 添加提醒” Shortcut</a>

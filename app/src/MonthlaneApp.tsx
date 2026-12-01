@@ -228,20 +228,12 @@ export function MonthlaneApp() {
     () => expandedEvents.filter((event) => !hiddenCategories.has(event.categoryId) || (dayPanelOpen && event.id === revealId && event.startDate === selectedDate)),
     [expandedEvents, hiddenCategories, revealId, selectedDate, dayPanelOpen],
   );
-  const visibleScheduledTasks = useMemo(
-    () => tasks.filter((task) =>
-      task.scheduledDate &&
-      task.status !== "archived" &&
-      !task.deletedAt &&
-      (!task.recurrence || task.status === "open") &&
-      (!task.categoryId || !hiddenCategories.has(task.categoryId)),
-    ),
-    [hiddenCategories, tasks],
-  );
-  const entriesByDate = useMemo(
-    () => groupCalendarEntries(visibleEvents, visibleScheduledTasks, toDateKey(days[0]), toDateKey(days[days.length - 1])),
-    [days, visibleEvents, visibleScheduledTasks],
-  );
+  const allEntries = useMemo(() => groupCalendarEntries(expandedEvents, tasks, toDateKey(days[0]), toDateKey(days[days.length-1])), [expandedEvents,tasks,days]);
+  const entriesByDate = useMemo(() => {
+    const visibleIds = new Set(visibleEvents.map(event => event.id));
+    return new Map(Array.from(allEntries, ([date, entries]) => [date, entries.filter(entry => entry.type === "event"
+      ? visibleIds.has(entry.event.id) : !entry.task.categoryId || !hiddenCategories.has(entry.task.categoryId))]));
+  }, [allEntries, visibleEvents, hiddenCategories]);
   const gridEntriesByDate = useMemo(
     () => activeGridEntries(entriesByDate, toDateKey(today)),
     [entriesByDate, today],
@@ -271,6 +263,16 @@ export function MonthlaneApp() {
   }, [visibleEvents]);
   const selectedEvents = eventsByDate.get(selectedDate) ?? [];
   const selectedEntries = entriesByDate.get(selectedDate) ?? [];
+  const unfilteredDay = allEntries.get(selectedDate) ?? [];
+  const hiddenEvents = unfilteredDay.some(e => e.type === "event" && !selectedEntries.includes(e));
+  const hiddenTasks = unfilteredDay.some(e => e.type === "task" && !selectedEntries.includes(e));
+  const countedCalendars = categories.filter(c => c.id !== FALLBACK_CATEGORY_ID && categoryItemCount(c.id,calendarSourceEvents,tasks)>0);
+  const shownCalendars = countedCalendars.filter(c => !hiddenCategories.has(c.id));
+  const filtered = shownCalendars.length !== countedCalendars.length;
+  const monthKey = toDateKey(visibleMonth).slice(0,7);
+  const monthHas = (map: typeof allEntries) => Array.from(map).some(([date,items]) => date.startsWith(monthKey) && items.length);
+  const monthEmpty = !monthHas(gridEntriesByDate);
+  const monthFiltered = monthEmpty && filtered && monthHas(activeGridEntries(allEntries,toDateKey(today)));
   const selectedTasks = selectedEntries.filter((entry) => entry.type === "task").map((entry) => entry.task);
 
   const eventFromDraft = (draft: EventDraft, existing?: CalendarEvent): CalendarEvent => {
@@ -744,9 +746,9 @@ export function MonthlaneApp() {
           />
           <section className="sidebarSection">
             <div className="sectionTitle"><span>Calendars</span><Sliders /></div>
+            <small className="calendarCountScope">All dates · events and non-archived tasks; each series counts once.</small>
             <div className="categoryList">
-              {categories
-                .filter((category) => category.id !== FALLBACK_CATEGORY_ID && categoryItemCount(category.id, calendarSourceEvents, tasks) > 0)
+              {countedCalendars
                 .map((category) => {
                 const visible = !hiddenCategories.has(category.id);
                 return (
@@ -775,10 +777,13 @@ export function MonthlaneApp() {
         </aside>
 
         {activeView === "month" ? <section className="calendarArea">
+          <div className="filterSummary"><span>{filtered ? "Calendars: " + (shownCalendars.map(c=>c.name).join(", ") || "None selected") : "All calendars"}</span>
+            {filtered && <button type="button" className="textButton" onClick={()=>setHiddenCategories(new Set())}>Show all</button>}
+            {monthEmpty && <small>{monthFiltered ? "This month’s items are hidden by calendar filters." : "No items in this month’s grid."}</small>}</div>
           <div className="weekdayRow" aria-hidden="true">
             {weekdays.map((day) => <span key={day}>{day}</span>)}
           </div>
-          <div className="calendarGrid">
+          <div className={"calendarGrid" + (days.length === 35 ? " fiveWeeks" : "")}>
             {days.map((date) => {
               const key = toDateKey(date);
               const dayEntries = gridEntriesByDate.get(key) ?? [];
@@ -802,11 +807,11 @@ export function MonthlaneApp() {
                       return;
                     }
                     setSelectedDate(key);
-                    setDayPanelOpen(true);
+                    setDayPanelOpen(!window.matchMedia("(max-width: 720px)").matches);
                   }}
                   onDoubleClick={() => openCreate(key)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") { setSelectedDate(key); setDayPanelOpen(true); }
+                    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedDate(key); setDayPanelOpen(!window.matchMedia("(max-width: 720px)").matches); }
                     if (event.key === "n") openCreate(key);
                     const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
                     const offset = offsets[event.key];
@@ -896,6 +901,7 @@ export function MonthlaneApp() {
           <section className="mobileDayList">
             <div className="mobileDayHeader">
               <div><p className="eyebrow">Selected day</p><h2>{longDateLabel(new Date(`${selectedDate}T12:00:00`))}</h2></div>
+              <button className="textButton" onClick={() => setDayPanelOpen(true)}>Day details</button>
               <button className="iconButton" onClick={() => openCreate(selectedDate)} aria-label="Add event on selected day"><Plus /></button>
             </div>
             {selectedEntries.length ? selectedEntries.map((entry) => entry.type === "event" ? (
@@ -934,9 +940,10 @@ export function MonthlaneApp() {
                 <span><strong><span className="priorityMark" aria-hidden="true">{priorityMark(entry.task.priority)}</span> {entry.task.title}</strong><small>{entry.task.scheduledTime ? `Task · ${entry.task.scheduledTime}` : "Task · No time"}{entry.task.categoryId && categoryById(entry.task.categoryId) ? ` · ${categoryById(entry.task.categoryId)!.name}` : ""}</small></span>
                 <ChevronRight />
               </button>
-            )) : <p className="clearDay">Nothing planned. Leave it open, or add a moment.</p>}
+            )) : <p className="clearDay">{hiddenTasks || hiddenEvents ? "Items are hidden by calendar filters." : "Nothing planned for this day."}</p>}
           </section>
           <DayPanel
+            hiddenTasks={hiddenTasks} hiddenEvents={hiddenEvents}
             open={dayPanelOpen}
             date={selectedDate}
             events={selectedEvents}
@@ -966,6 +973,7 @@ export function MonthlaneApp() {
           today={todayKey}
           onCreate={createReadingItem}
           onOpen={(item) => void openReadingItem(item)}
+          onRename={async (item,title) => { await readingRepository.update(item.id,{title}); await refresh(); }}
           onMarkRead={(item) => void markReadingItemRead(item)}
           onDelete={(item) => void deleteReadingItem(item)}
           onRestore={(item) => void restoreReadingItem(item)}
@@ -994,7 +1002,7 @@ export function MonthlaneApp() {
         <button className={activeView === "month" ? "active" : ""} aria-current={activeView === "month" ? "page" : undefined} onClick={() => selectView("month")}><CalendarIcon /><span>Month</span></button>
         <button className={activeView === "flow" && mobileFlowBucket === "today" ? "active" : ""} aria-current={activeView === "flow" && mobileFlowBucket === "today" ? "page" : undefined} onClick={() => selectFlowBucket("today")}><Sun /><span>Today</span></button>
         <button className={activeView === "learning" ? "active" : ""} aria-current={activeView === "learning" ? "page" : undefined} onClick={() => selectView("learning")}><GraduationCap /><span>Growth</span></button>
-        <button className={activeView === "reading" ? "active" : ""} aria-current={activeView === "reading" ? "page" : undefined} onClick={() => selectView("reading")}><BookOpen /><span>Reading</span></button>
+        <button className={activeView === "reading" ? "active" : ""} aria-current={activeView === "reading" ? "page" : undefined} onClick={() => selectView("reading")}><BookOpen /><span>Read Later</span></button>
         <button className="mobileAdd" onClick={() => activeView === "learning"
           ? document.getElementById("growth-add")?.click()
           : void openReadLaterCapture()} aria-label={activeView === "learning" ? "Add Growth item" : "Save to Read Later"} title={activeView === "learning" ? "Add Growth item" : "Save to Read Later"}><Plus /></button>

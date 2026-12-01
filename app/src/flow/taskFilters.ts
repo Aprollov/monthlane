@@ -50,7 +50,7 @@ export const isTodayCarryOver = (task: FlowTask, today: string) =>
   !task.recurrence &&
   flowBucket(task) === "today" &&
   task.status === "open" &&
-  Boolean(task.focusedAt && toDateKey(new Date(task.focusedAt)) < today);
+  Boolean(task.scheduledDate ? task.scheduledDate < today : task.focusedAt && toDateKey(new Date(task.focusedAt)) < today);
 
 export const sortInbox = (tasks: FlowTask[]) =>
   [...tasks].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
